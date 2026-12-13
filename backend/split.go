@@ -31,6 +31,7 @@ type SplitQuote struct {
 	Baseline    Quote       `json:"baseline"`
 	Plans       []SplitPlan `json:"plans"`
 	GasPriceWei string      `json:"assumedGasPriceWei"`
+	GasSource string `json:"gasSource"`
 	Ranking     string      `json:"ranking"`
 	Attempted   int         `json:"attemptedSplitReads"`
 	Failed      int         `json:"failedSplitReads"`
@@ -40,6 +41,13 @@ type SplitQuote struct {
 
 func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gasPrice string, now time.Time) (SplitQuote, error) {
 	started := time.Now()
+	gasSource := "caller-assumption"
+	if gasPrice == "auto" {
+		var err error
+		gasPrice, err = readGasPrice(ctx,r)
+		if err != nil { return SplitQuote{},err }
+		gasSource = "eth_gasPrice"
+	}
 	gp, ok := new(big.Int).SetString(gasPrice, 10)
 	if !ok || !decimal.MatchString(gasPrice) || gp.BitLen() > 64 {
 		return SplitQuote{}, errors.New("invalid assumed gas price")
@@ -49,7 +57,7 @@ func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gas
 		return SplitQuote{}, e
 	}
 	a, _ := new(big.Int).SetString(amount, 10)
-	result := SplitQuote{Baseline: q, Plans: []SplitPlan{}, GasPriceWei: gasPrice, Ranking: "gross-output; gas in ETH separate", Executable: false}
+	result := SplitQuote{Baseline: q, Plans: []SplitPlan{}, GasPriceWei: gasPrice, GasSource: gasSource, Ranking: "gross-output; gas in ETH separate", Executable: false}
 	add := func(legs []SplitLeg, gas uint64) {
 		total, min := new(big.Int), new(big.Int)
 		for _, l := range legs {
