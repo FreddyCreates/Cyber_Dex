@@ -313,6 +313,10 @@ func main() {
 	if addr == "" {
 		addr = "127.0.0.1:8081"
 	}
-	srv := &http.Server{Addr: addr, Handler: protectAPI(handler(RPC{os.Getenv("ETH_RPC_URL"), client}, "https://api.hyperliquid.xyz/info"), os.Getenv("CYBER_API_KEY")), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second}
+	key := os.Getenv("CYBER_API_KEY")
+	if key == "" && !strings.HasPrefix(addr, "127.0.0.1:") && !strings.HasPrefix(addr, "[::1]:") {
+		log.Fatal("CYBER_API_KEY required for non-loopback listener")
+	}
+	srv := &http.Server{Addr: addr, Handler: protectAPI(handler(RPC{os.Getenv("ETH_RPC_URL"), client}, "https://api.hyperliquid.xyz/info"), key), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
