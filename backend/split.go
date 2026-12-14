@@ -28,6 +28,7 @@ type SplitPlan struct {
 	NetWETH    string     `json:"estimatedNetWeth,omitempty"`
 }
 type SplitQuote struct {
+ Analytics RouteAnalytics `json:"analytics"`
 	Baseline    Quote       `json:"baseline"`
 	Plans       []SplitPlan `json:"plans"`
 	GasPriceWei string      `json:"assumedGasPriceWei"`
@@ -145,6 +146,7 @@ func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gas
 	if time.Since(started) > 20*time.Second {
 		return SplitQuote{}, errors.New("quote expired during routing")
 	}
+	result.Analytics = summarizePlans(result.Plans)
 	result.LatencyMs = time.Since(started).Milliseconds()
 	return result, nil
 }

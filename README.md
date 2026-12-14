@@ -19,7 +19,7 @@ npm run dev
 Open http://localhost:3000. For a remote deployment set `CYBER_BACKEND_URL` to the private Go service URL. No RPC credential goes into the browser. `go build ./...` compiles the backend. `forge test` at the project root runs the optional Solidity contract fixture tests when Foundry is installed. The web desk uses direct established router calls, not the optional undeployed CyberRouter contract.
 
 ## APIs
-- `GET /v1/quote?input=WETH&output=USDC&amount=100000000000000000&slippageBps=50`: raw integer input, 1–100 bps slippage. Ethereum chain 1 only, direct and one-hop V2 paths across Uniswap V2 and Sushi V2. Every read is pinned to the same canonical block hash (EIP-1898 required). Rank by gross output, not gas-adjusted value. Report all candidate failures, 20-second quote expiry and measured request latency. No split routing or V3/V4 pool support yet.
+- `GET /v1/quote?input=WETH&output=USDC&amount=100000000000000000&slippageBps=50`: raw integer input, 1–100 bps slippage. Ethereum chain 1 only, direct and one-hop V2 paths across Uniswap V2 and Sushi V2. Every read is pinned to the same canonical block hash (EIP-1898 required). Rank by gross output, not gas-adjusted value. Report all candidate failures, 20-second quote expiry and measured request latency. See /v1/split for split routing. V3/V4 pools are not supported yet.
 - `GET /v1/book?coin=ETH`: Hyperliquid L2 snapshots, distinct read-only perpetuals reference, not spot execution liquidity. Reject stale/malformed data. Frontend refreshes every four seconds; not a streaming CLOB.
 - `GET /health`: process status only, not upstream readiness.
 
@@ -31,3 +31,7 @@ See docs/RELEASE.md for exact verification and blockers. No real funds moved. No
 
 ## Routing expansion — 0.2
 `GET /v1/split` accepts the same inputs as `/v1/quote` plus `gasPriceWei` (positive integer, caller assumption). It compares single-venue paths and direct two-venue allocations of 25/75, 50/50 and 75/25 at the baseline canonical block. The split candidates assume the configured venues have independent liquidity; verify factory/pool identity before enabling actual execution. It exposes per-leg amount/minimum and conserves integer input exactly. For WETH output it ranks by estimated net WETH after estimated ETH gas, otherwise gross output with separate gas. Assumed gas budgets exclude approvals and are not measured execution fees. The Next desk includes a separate comparison panel, never sends split orders. An optional atomic two-leg executor is in Solidity source, with per-leg and combined minimums; it must be independently compiled, tested, deployed and verified before use. No frontend activation or funds moved.
+
+## Commercial routing analytics
+
+Split responses now include best single versus best split gross output, signed improvement in raw output units and basis points, and WETH net-output deltas after estimated gas. Missing split candidates remain absent, not zero. These are comparisons of quoted plans, not realized savings or guaranteed execution. SENDA can consume this service through its commercial gateway. See [deployment](docs/DEPLOY.md) and [SENDA integration](docs/SENDA.md).
