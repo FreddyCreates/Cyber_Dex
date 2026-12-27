@@ -4,3 +4,5 @@ Senda's Liquify module consumes GET /v1/split via a server-side authenticated HT
 Senda integration: https://github.com/ItsNotAILABS/Senda/pull/85
 
 GET /v1/split supports gasPriceWei=auto (Ethereum eth_gasPrice, validated chain ID) or a positive decimal wei assumption. Responses add gasSource and assumedGasPriceWei. Gas units remain estimates, and fees for approval transactions are excluded. No fallback on unavailable gas or RPC. Raw provider errors are not returned to callers.
+
+Split comparison adds `poolProof` (schema `cyber.v2.split-pool-proof.v1`). The backend returns no two-leg plans, split improvement, or split analytics when direct pool independence cannot be demonstrated. Standalone desk verifies the exact request, baseline freshness, pool addresses and integer conservation before display; legacy provider responses may retain valid single routes only. Existing SENDA response fields remain compatible. A consumer using independently configured providers should explicitly validate this proof and reject unsupported split legs rather than treating the evidence as an independent audit. No execution authority is added.

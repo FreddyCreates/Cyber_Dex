@@ -34,6 +34,10 @@ func TestSplitQuote(t *testing.T) {
 			if tag["blockHash"] != hash || tag["requireCanonical"] != true {
 				t.Error("unbound block")
 			}
+			if value, ok := identityFixture(call["to"], call["data"], ""); ok {
+				v = value
+				break
+			}
 			data := call["data"]
 			n := (len(data)-10)/64 - 3
 			a, _ := new(big.Int).SetString(data[10:74], 16)
@@ -53,7 +57,7 @@ func TestSplitQuote(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(q.Plans) != 7 || q.Attempted != 6 || q.Failed != 0 || q.Executable || len(q.Plans[0].Legs) != 2 || q.Plans[0].AmountOut != "2500" {
+	if q.PoolProof.Status != "verified-distinct" || q.PoolProof.IdentityReads != 10 || len(q.Plans) != 7 || q.Attempted != 6 || q.Failed != 0 || q.Executable || len(q.Plans[0].Legs) != 2 || q.Plans[0].AmountOut != "2500" {
 		t.Fatalf("bad plans %+v", q)
 	}
 	for _, p := range q.Plans {
