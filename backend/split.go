@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Split only across independent configured V2 venues, with direct paths.
+// Split only across independently identified V2 pools, with direct paths.
 // Gas budgets are explicit estimates, not measured execution gas.
 type SplitLeg struct {
 	Venue     string   `json:"venue"`
@@ -28,16 +28,17 @@ type SplitPlan struct {
 	NetWETH    string     `json:"estimatedNetWeth,omitempty"`
 }
 type SplitQuote struct {
- Analytics RouteAnalytics `json:"analytics"`
-	Baseline    Quote       `json:"baseline"`
-	Plans       []SplitPlan `json:"plans"`
-	GasPriceWei string      `json:"assumedGasPriceWei"`
-	GasSource string `json:"gasSource"`
-	Ranking     string      `json:"ranking"`
-	Attempted   int         `json:"attemptedSplitReads"`
-	Failed      int         `json:"failedSplitReads"`
-	LatencyMs   int64       `json:"latencyMs"`
-	Executable  bool        `json:"executable"`
+	PoolProof   SplitPoolProof `json:"poolProof"`
+	Analytics   RouteAnalytics `json:"analytics"`
+	Baseline    Quote          `json:"baseline"`
+	Plans       []SplitPlan    `json:"plans"`
+	GasPriceWei string         `json:"assumedGasPriceWei"`
+	GasSource   string         `json:"gasSource"`
+	Ranking     string         `json:"ranking"`
+	Attempted   int            `json:"attemptedSplitReads"`
+	Failed      int            `json:"failedSplitReads"`
+	LatencyMs   int64          `json:"latencyMs"`
+	Executable  bool           `json:"executable"`
 }
 
 func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gasPrice string, now time.Time) (SplitQuote, error) {
@@ -45,8 +46,10 @@ func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gas
 	gasSource := "caller-assumption"
 	if gasPrice == "auto" {
 		var err error
-		gasPrice, err = readGasPrice(ctx,r)
-		if err != nil { return SplitQuote{},err }
+		gasPrice, err = readGasPrice(ctx, r)
+		if err != nil {
+			return SplitQuote{}, err
+		}
 		gasSource = "eth_gasPrice"
 	}
 	gp, ok := new(big.Int).SetString(gasPrice, 10)
@@ -89,7 +92,12 @@ func splitQuote(ctx context.Context, r RPC, in, out, amount string, bps int, gas
 	ch := make(chan pair, 6)
 	var wg sync.WaitGroup
 	path := []string{tokens[in], tokens[out]}
-	for i, b := range []int64{25, 50, 75} {
+	result.PoolProof = verifySplitPools(ctx, r, path, q.BlockHash)
+	allocations := []int64{}
+	if result.PoolProof.Status == "verified-distinct" {
+		allocations = []int64{25, 50, 75}
+	}
+	for i, b := range allocations {
 		left := new(big.Int).Div(new(big.Int).Mul(a, big.NewInt(b)), big.NewInt(100))
 		right := new(big.Int).Sub(a, left)
 		if left.Sign() == 0 || right.Sign() == 0 {
